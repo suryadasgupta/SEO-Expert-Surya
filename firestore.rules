@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'suryadasgupta2021@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 500));
+    }
+
+    function isValidResultsList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 15 &&
+        (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll([
+          'id', 'domain', 'url', 'title', 'slug', 'industry', 'country',
+          'seoFocus', 'description', 'caseStudyStatus', 'objectives',
+          'challenges', 'strategy', 'implementation', 'results',
+          'keyLearnings', 'featured', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'domain', 'url', 'title', 'slug', 'industry', 'country',
+          'seoFocus', 'description', 'caseStudyStatus', 'aboutWebsite',
+          'objectives', 'challenges', 'strategy', 'implementation',
+          'results', 'keyLearnings', 'screenshotUrl', 'featured',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == projectId &&
+        isValidId(data.id) &&
+        data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 200 &&
+        data.url is string && data.url.size() >= 8 && data.url.size() <= 300 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 150 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 150 &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 100 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 100 &&
+        isValidStringList(data.seoFocus, 10) &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.caseStudyStatus is string &&
+        data.caseStudyStatus in ['Published', 'Outline', 'Data Pending'] &&
+        isValidOptionalString(data, 'aboutWebsite', 2000) &&
+        isValidStringList(data.objectives, 12) &&
+        isValidStringList(data.challenges, 12) &&
+        isValidStringList(data.strategy, 12) &&
+        isValidStringList(data.implementation, 15) &&
+        isValidResultsList(data.results) &&
+        isValidStringList(data.keyLearnings, 12) &&
+        isValidOptionalString(data, 'screenshotUrl', 600000) &&
+        data.featured is bool &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'id', 'fullName', 'email', 'phone', 'country',
+          'serviceRequired', 'projectDescription', 'consentAccepted',
+          'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'fullName', 'businessName', 'email', 'phone',
+          'websiteUrl', 'country', 'serviceRequired', 'monthlyBudget',
+          'projectDescription', 'consentAccepted', 'status', 'adminNotes',
+          'createdAt'
+        ]) &&
+        data.id == submissionId &&
+        isValidId(data.id) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isValidOptionalString(data, 'businessName', 160) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40 &&
+        isValidOptionalString(data, 'websiteUrl', 300) &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 100 &&
+        data.serviceRequired is string && data.serviceRequired.size() >= 2 && data.serviceRequired.size() <= 120 &&
+        isValidOptionalString(data, 'monthlyBudget', 80) &&
+        data.projectDescription is string && data.projectDescription.size() >= 10 && data.projectDescription.size() <= 3000 &&
+        data.consentAccepted == true &&
+        data.status is string && data.status in ['new', 'reviewed', 'replied', 'archived'] &&
+        isValidOptionalString(data, 'adminNotes', 1500) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSetting(data, settingId) {
+      return data.keys().hasAll(['id', 'updatedAt']) &&
+        data.id == settingId &&
+        isValidId(data.id) &&
+        settingId in ['general', 'portrait', 'seo'] &&
+        data.updatedAt is timestamp &&
+        data.keys().size() <= 25 &&
+        isValidOptionalString(data, 'imageData', 650000) &&
+        isValidOptionalString(data, 'altText', 200) &&
+        isValidOptionalString(data, 'heroLabel', 120) &&
+        isValidOptionalString(data, 'heroHeadline', 200) &&
+        isValidOptionalString(data, 'heroSubheadline', 800) &&
+        isValidOptionalString(data, 'introHeading', 200) &&
+        isValidOptionalString(data, 'introBody', 2000) &&
+        isValidOptionalString(data, 'contactEmail', 160) &&
+        isValidOptionalString(data, 'phone', 40) &&
+        isValidOptionalString(data, 'whatsapp', 40) &&
+        isValidOptionalString(data, 'linkedinUrl', 200) &&
+        isValidOptionalString(data, 'gbpUrl', 200) &&
+        isValidOptionalString(data, 'homeTitle', 120) &&
+        isValidOptionalString(data, 'homeDescription', 300) &&
+        isValidOptionalString(data, 'aboutTitle', 120) &&
+        isValidOptionalString(data, 'aboutDescription', 300) &&
+        isValidOptionalString(data, 'servicesTitle', 120) &&
+        isValidOptionalString(data, 'servicesDescription', 300) &&
+        isValidOptionalString(data, 'portfolioTitle', 120) &&
+        isValidOptionalString(data, 'portfolioDescription', 300) &&
+        isValidOptionalString(data, 'contactTitle', 120) &&
+        isValidOptionalString(data, 'contactDescription', 300);
+    }
+
+    // Connection check document (non-sensitive)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Portfolio Projects & Case Studies
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'domain', 'url', 'title', 'slug', 'industry', 'country',
+          'seoFocus', 'description', 'caseStudyStatus', 'aboutWebsite',
+          'objectives', 'challenges', 'strategy', 'implementation',
+          'results', 'keyLearnings', 'screenshotUrl', 'featured',
+          'sortOrder', 'updatedAt'
+        ]) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Contact Inquiries (PII Isolated to Admin Read/Manage; Public Create)
+    match /contactSubmissions/{submissionId} {
+      allow get: if isAdmin() && isValidId(submissionId);
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) &&
+        isValidContactSubmission(incoming(), submissionId) &&
+        incoming().status == 'new' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(submissionId) &&
+        isValidContactSubmission(incoming(), submissionId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes']) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // Site CMS Settings & Portrait Asset
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSetting(incoming(), settingId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSetting(incoming(), settingId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Admin Registry (read-only lookup by self or admin; managed via console)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}
