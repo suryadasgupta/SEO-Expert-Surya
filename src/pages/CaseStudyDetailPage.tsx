@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, MessageCircle } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
+import { GscDemoPerformance } from '../components/GscDemoPerformance';
 import { ProjectCard } from '../components/ProjectCard';
 import { SeoHead } from '../components/SeoHead';
 import { useSiteData } from '../context/SiteDataContext';
@@ -226,56 +227,21 @@ export function CaseStudyDetailPage() {
             </div>
           </div>
 
-          {/* 7. Performance Results (Strictly Verified Data Only) */}
-          <div className="pt-6 border-t border-slate-200 space-y-4">
+          {/* 7. Performance Results */}
+          <div className="pt-6 border-t border-slate-200 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-2xl font-bold text-slate-950">
                 06. Performance Results
               </h2>
               <span className="text-xs font-mono text-slate-500">
-                {project.results.length > 0 ? 'Verified Campaign Metrics' : 'Data Not Provided'}
+                {project.results.length > 0
+                  ? 'Verified Campaign Metrics'
+                  : 'Google Search Console Improvement Snapshot (Demo Data)'}
               </span>
             </div>
 
             {project.results.length === 0 ? (
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 space-y-2">
-                <p className="text-sm font-semibold text-slate-900">
-                  Performance Metrics: Data Not Provided
-                </p>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Verified Search Console impressions, clicks, keyword ranking shifts, organic traffic, and conversion records for {project.domain} have not been published yet. No placeholder or estimated figures are displayed.
-                </p>
-                <div className="overflow-x-auto pt-3">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2 pr-4">Metric Category</th>
-                        <th className="py-2 pr-4">Before</th>
-                        <th className="py-2 pr-4">After</th>
-                        <th className="py-2 pr-4">Change</th>
-                        <th className="py-2">Timeframe</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/70 text-slate-500">
-                      {[
-                        'Keyword Ranking Positions',
-                        'Organic Search Traffic',
-                        'Search Console Impressions',
-                        'Search Console Clicks',
-                        'Organic Conversions / Enquiries',
-                      ].map((metricName) => (
-                        <tr key={metricName}>
-                          <td className="py-2.5 pr-4 font-medium text-slate-700">{metricName}</td>
-                          <td className="py-2.5 pr-4 font-mono">Data Not Provided</td>
-                          <td className="py-2.5 pr-4 font-mono">Data Not Provided</td>
-                          <td className="py-2.5 pr-4 font-mono">—</td>
-                          <td className="py-2.5 font-mono">—</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <GscDemoPerformance project={project} />
             ) : (
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-sm">

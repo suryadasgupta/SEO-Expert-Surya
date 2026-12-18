@@ -32,7 +32,7 @@ function buildProject(
     country: opts.country,
     seoFocus: opts.seoFocus,
     description: opts.description,
-    caseStudyStatus: 'Data Pending',
+    caseStudyStatus: 'Published',
     aboutWebsite: opts.aboutWebsite,
     objectives: [
       'Strengthen organic search visibility across core commercial and service keywords.',
