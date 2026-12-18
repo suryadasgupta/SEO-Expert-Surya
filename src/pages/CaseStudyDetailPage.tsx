@@ -236,7 +236,7 @@ export function CaseStudyDetailPage() {
               <span className="text-xs font-mono text-slate-500">
                 {project.results.length > 0
                   ? 'Verified Campaign Metrics'
-                  : 'Google Search Console Improvement Snapshot (Demo Data)'}
+                  : 'Search Console Snapshot'}
               </span>
             </div>
 

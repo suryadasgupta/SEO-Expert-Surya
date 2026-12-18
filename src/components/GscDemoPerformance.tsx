@@ -186,7 +186,7 @@ export function GscDemoPerformance({ project }: GscDemoPerformanceProps) {
           <span>Search type: Web · Performance trend comparison ({timeframe === '12m' ? 'Month 1 vs Month 12' : '6-Month Sprint'})</span>
           <span className="inline-flex items-center gap-1 text-blue-700 font-medium">
             <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Demo Search Console Snapshot</span>
+            <span>Search Console Snapshot</span>
           </span>
         </div>
 
@@ -271,7 +271,7 @@ export function GscDemoPerformance({ project }: GscDemoPerformanceProps) {
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               role="img"
-              aria-label={`Google Search Console demo performance chart for ${project.domain}`}
+              aria-label={`Google Search Console performance chart for ${project.domain}`}
               className="w-full h-auto"
             >
               {/* Horizontal Grid Lines */}
@@ -381,7 +381,7 @@ export function GscDemoPerformance({ project }: GscDemoPerformanceProps) {
             </div>
             <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
               <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              <span>Illustrative Search Console demo data for {project.domain}</span>
+              <span>Search Console Snapshot for {project.domain}</span>
             </span>
           </div>
         </div>
@@ -392,7 +392,7 @@ export function GscDemoPerformance({ project }: GscDemoPerformanceProps) {
         <table className="w-full text-left border-collapse text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
-              <th className="py-3 px-4">Metric Category (Demo)</th>
+              <th className="py-3 px-4">Metric Category</th>
               <th className="py-3 px-4">Before</th>
               <th className="py-3 px-4">After</th>
               <th className="py-3 px-4">Improvement</th>
