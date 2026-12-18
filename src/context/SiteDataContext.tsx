@@ -89,8 +89,11 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       const fetchedProjects: Project[] = [];
       projectsSnap.forEach((docSnap) => {
         const data = docSnap.data() as Project;
+        const rawStatus = data.caseStudyStatus as string | undefined;
         fetchedProjects.push({
           ...data,
+          caseStudyStatus:
+            rawStatus === 'Published' || rawStatus === 'Outline' ? rawStatus : 'Published',
           id: docSnap.id,
         });
       });

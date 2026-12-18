@@ -1,4 +1,4 @@
-export type CaseStudyStatus = 'Published' | 'Outline' | 'Data Pending';
+export type CaseStudyStatus = 'Published' | 'Outline';
 
 export interface ProjectResultRow {
   metric: string;

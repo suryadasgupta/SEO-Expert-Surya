@@ -224,7 +224,7 @@ export function AdminPage() {
       country: 'International Project',
       seoFocus: ['Technical SEO', 'On-Page SEO'],
       description: '',
-      caseStudyStatus: 'Data Pending',
+      caseStudyStatus: 'Published',
       aboutWebsite: '',
       objectives: ['Improve organic search visibility across target commercial keywords.'],
       challenges: ['Editable project challenges — customize in Admin Dashboard.'],
@@ -725,7 +725,6 @@ export function AdminPage() {
                       >
                         <option value="Published">Published</option>
                         <option value="Outline">Outline</option>
-                        <option value="Data Pending">Data Pending</option>
                       </select>
                     </div>
                     <div>

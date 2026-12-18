@@ -167,7 +167,7 @@ export function PortfolioPage() {
                 10 Years
               </p>
               <p className="text-xs text-slate-400 mt-1">
-                Professional SEO Experience ({EXPERIENCE_PERIOD})
+                Professional SEO Experience ({EXPERIENCE_PERIOD}) at Induji Technologies
               </p>
             </div>
             <div>
