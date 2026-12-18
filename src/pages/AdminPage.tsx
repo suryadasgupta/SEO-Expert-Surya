@@ -12,8 +12,10 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  AlertCircle,
   CheckCircle2,
   Download,
+  ExternalLink,
   FolderKanban,
   Globe,
   Inbox,
@@ -81,6 +83,7 @@ export function AdminPage() {
   const {
     user,
     authReady,
+    authError,
     isAdmin,
     projects,
     cloudProjectIds,
@@ -88,6 +91,7 @@ export function AdminPage() {
     portraitSetting,
     seoSettings,
     signInAdmin,
+    signInAdminRedirect,
     signOutAdmin,
     saveProject,
     deleteProject,
@@ -102,6 +106,7 @@ export function AdminPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   // Portfolio editor state
   const [projectSearch, setProjectSearch] = useState('');
@@ -113,8 +118,10 @@ export function AdminPage() {
   const [submissionsLoading, setSubmissionsLoading] = useState(false);
   const [emailConfigStatus, setEmailConfigStatus] = useState<{
     configured: boolean;
+    provider?: string;
     recipient: string;
   } | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
 
   // Content & SEO forms
   const [generalForm, setGeneralForm] = useState(generalSettings);
@@ -172,7 +179,13 @@ export function AdminPage() {
       });
       setSubmissions(list);
     } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'contactSubmissions');
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'contactSubmissions');
+      } catch (wrapped) {
+        setErrorMessage(
+          wrapped instanceof Error ? wrapped.message : 'Unable to load contact submissions.'
+        );
+      }
     } finally {
       setSubmissionsLoading(false);
     }
@@ -371,6 +384,8 @@ export function AdminPage() {
   }
 
   if (!user) {
+    const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
+
     return (
       <>
         <SeoHead
@@ -392,13 +407,71 @@ export function AdminPage() {
                 Sign in with your verified administrator Google account (<span className="font-mono text-xs">{ADMIN_EMAIL}</span>) to manage portfolio projects, case studies, portrait assets, SEO metadata, and contact enquiries.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void signInAdmin()}
-              className="w-full py-3 px-4 text-sm font-semibold text-white bg-slate-950 hover:bg-blue-700 rounded-lg transition-colors"
-            >
-              Sign In with Google
-            </button>
+
+            {authError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs leading-relaxed flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1.5">
+                  <p>{authError}</p>
+                  {authError.includes('Authorized Domains') && (
+                    <a
+                      href="https://console.firebase.google.com/project/influential-talon-f3x0l/authentication/settings"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-red-800 underline"
+                    >
+                      <span>Open Firebase Authorized Domains</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => {
+                  setSigningIn(true);
+                  signInAdmin()
+                    .catch(() => {})
+                    .finally(() => setSigningIn(false));
+                }}
+                className="w-full py-3 px-4 text-sm font-semibold text-white bg-slate-950 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+              >
+                {signingIn ? 'Opening Google Sign-In...' : 'Sign In with Google'}
+              </button>
+
+              {isEmbedded ? (
+                <a
+                  href="/admin"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5"
+                >
+                  <span>Having trouble in preview? Open Admin in New Tab</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => {
+                    setSigningIn(true);
+                    signInAdminRedirect()
+                      .catch(() => {})
+                      .finally(() => setSigningIn(false));
+                  }}
+                  className="w-full py-2.5 px-4 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors"
+                >
+                  Popup blocked? Sign In via Page Redirect
+                </button>
+              )}
+            </div>
           </div>
         </section>
       </>
@@ -543,11 +616,11 @@ export function AdminPage() {
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <p className="text-xs text-slate-500">SMTP Email Alerts</p>
+                  <p className="text-xs text-slate-500">Server Email Notifications</p>
                   <p className="text-sm font-semibold text-slate-950 mt-2">
                     {emailConfigStatus?.configured
-                      ? `Active (${emailConfigStatus.recipient})`
-                      : 'Not Configured (Stored in Firestore)'}
+                      ? `Active via ${emailConfigStatus.provider?.toUpperCase() || 'SMTP'} (${emailConfigStatus.recipient})`
+                      : `Pending Secret (${emailConfigStatus?.recipient || ADMIN_EMAIL})`}
                   </p>
                 </div>
               </div>
@@ -580,13 +653,50 @@ export function AdminPage() {
                   </button>
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+                <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                   <h2 className="font-display text-lg font-bold text-slate-950">
-                    Email Notification Workflow Setup
+                    Email Notifications ({emailConfigStatus?.recipient || ADMIN_EMAIL})
                   </h2>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Contact form enquiries are always saved securely to Firestore. To also trigger automated email alerts when a lead submits the form, set <span className="font-mono text-xs">SMTP_HOST</span>, <span className="font-mono text-xs">SMTP_PORT</span>, <span className="font-mono text-xs">SMTP_USER</span>, <span className="font-mono text-xs">SMTP_PASS</span>, and <span className="font-mono text-xs">ADMIN_NOTIFICATION_EMAIL</span> in your server environment.
+                    All SEO consultation enquiries are saved to Firestore and automatically emailed to{' '}
+                    <span className="font-mono text-xs text-slate-900">
+                      {emailConfigStatus?.recipient || ADMIN_EMAIL}
+                    </span>{' '}
+                    when a mail secret is set in server environment Secrets: add{' '}
+                    <span className="font-mono text-xs">GMAIL_APP_PASSWORD</span> (recommended for Gmail),{' '}
+                    <span className="font-mono text-xs">SMTP_HOST / SMTP_USER / SMTP_PASS</span>, or{' '}
+                    <span className="font-mono text-xs">RESEND_API_KEY</span>.
                   </p>
+                  <button
+                    type="button"
+                    disabled={testingEmail}
+                    onClick={async () => {
+                      if (!user) return;
+                      setTestingEmail(true);
+                      try {
+                        const token = await user.getIdToken();
+                        const res = await fetch('/api/contact/test', {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${token}` },
+                        });
+                        const data = (await res.json()) as { ok?: boolean; message?: string };
+                        if (res.ok && data.ok) {
+                          notify(data.message || `Test email sent to ${ADMIN_EMAIL}.`);
+                        } else {
+                          notifyError(data.message || 'Could not send test email.');
+                        }
+                      } catch (err) {
+                        notifyError(err instanceof Error ? err.message : 'Test email request failed.');
+                      } finally {
+                        setTestingEmail(false);
+                      }
+                    }}
+                    className="px-4 py-2.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-600 disabled:opacity-60 rounded-lg transition-colors"
+                  >
+                    {testingEmail
+                      ? 'Sending Test Email...'
+                      : `Send Test Email to ${emailConfigStatus?.recipient || ADMIN_EMAIL}`}
+                  </button>
                 </div>
               </div>
             </div>

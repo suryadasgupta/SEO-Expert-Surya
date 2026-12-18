@@ -1,5 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type AuthError,
+  type User,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -31,6 +39,8 @@ import type {
 interface SiteDataContextValue {
   user: User | null;
   authReady: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   isAdmin: boolean;
   projects: Project[];
   cloudProjectIds: Set<string>;
@@ -39,6 +49,7 @@ interface SiteDataContextValue {
   portraitSetting: SitePortraitSetting;
   seoSettings: SiteSeoSettings;
   signInAdmin: () => Promise<void>;
+  signInAdminRedirect: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   refreshData: () => Promise<void>;
   saveProject: (project: Project, isNew?: boolean) => Promise<void>;
@@ -57,9 +68,34 @@ const DEFAULT_PORTRAIT: SitePortraitSetting = {
 
 const SiteDataContext = createContext<SiteDataContextValue | null>(null);
 
+function formatFirebaseAuthError(error: unknown): string {
+  const err = error as Partial<AuthError> | undefined;
+  const code = err?.code || '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `The domain "${host}" is not in Firebase Authorized Domains yet. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains, or sign in from the authorized preview URL.`;
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google Sign-In popup window. Allow popups for this site, open Admin in a new tab, or use Redirect Sign-In.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'The Google Sign-In window was closed before completing login. Please click Sign In with Google again.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In provider is disabled in Firebase Authentication for this project.';
+    case 'auth/network-request-failed':
+      return 'Network error while contacting Google Sign-In. Check your connection and try again.';
+    default:
+      return err?.message
+        ? `Sign-in failed (${code || 'auth-error'}): ${err.message}`
+        : 'Unable to complete Google Sign-In. Please try again.';
+  }
+}
+
 export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [cloudProjects, setCloudProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [generalSettings, setGeneralSettings] = useState<SiteGeneralSettings>(DEFAULT_GENERAL_SETTINGS);
@@ -74,6 +110,12 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
+      if (firebaseUser) {
+        setAuthError(null);
+      }
+    });
+    getRedirectResult(auth).catch((err) => {
+      setAuthError(formatFirebaseAuthError(err));
     });
     return unsubscribe;
   }, []);
@@ -155,11 +197,34 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     return merged.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
   }, [cloudProjects]);
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signInAdmin = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const message = formatFirebaseAuthError(err);
+      setAuthError(message);
+      throw err;
+    }
+  }, []);
+
+  const signInAdminRedirect = useCallback(async () => {
+    setAuthError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      const message = formatFirebaseAuthError(err);
+      setAuthError(message);
+      throw err;
+    }
   }, []);
 
   const signOutAdmin = useCallback(async () => {
+    setAuthError(null);
     await signOut(auth);
   }, []);
 
@@ -295,6 +360,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       authReady,
+      authError,
+      clearAuthError,
       isAdmin,
       projects,
       cloudProjectIds,
@@ -303,6 +370,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       portraitSetting,
       seoSettings,
       signInAdmin,
+      signInAdminRedirect,
       signOutAdmin,
       refreshData,
       saveProject,
@@ -315,6 +383,8 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       authReady,
+      authError,
+      clearAuthError,
       isAdmin,
       projects,
       cloudProjectIds,
@@ -323,6 +393,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
       portraitSetting,
       seoSettings,
       signInAdmin,
+      signInAdminRedirect,
       signOutAdmin,
       refreshData,
       saveProject,

@@ -56,6 +56,16 @@ export function ContactPage() {
     }
   }, [searchParams]);
 
+  const normalizeWebsiteUrl = (raw: string): string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(trimmed)) {
+      return `https://${trimmed}`;
+    }
+    return trimmed;
+  };
+
   const validate = () => {
     const next: Record<string, string> = {};
     if (fullName.trim().length < 2) {
@@ -66,6 +76,17 @@ export function ContactPage() {
     }
     if (!/^[+\d\s().-]{6,30}$/.test(phone.trim())) {
       next.phone = 'Please enter a valid phone or WhatsApp number.';
+    }
+    const normalizedSite = normalizeWebsiteUrl(websiteUrl);
+    if (normalizedSite) {
+      try {
+        const parsed = new URL(normalizedSite);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          next.websiteUrl = 'Please enter a valid website URL starting with https:// or http://.';
+        }
+      } catch {
+        next.websiteUrl = 'Please enter a valid website URL (e.g. https://www.example.com).';
+      }
     }
     if (country.trim().length < 2) {
       next.country = 'Please specify your target country or market.';
@@ -98,6 +119,7 @@ export function ContactPage() {
 
     setSubmitting(true);
     const submissionId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const normalizedSite = normalizeWebsiteUrl(websiteUrl).slice(0, 300);
 
     try {
       const payload: Record<string, unknown> = {
@@ -116,8 +138,8 @@ export function ContactPage() {
       if (businessName.trim()) {
         payload.businessName = businessName.trim().slice(0, 160);
       }
-      if (websiteUrl.trim()) {
-        payload.websiteUrl = websiteUrl.trim().slice(0, 300);
+      if (normalizedSite) {
+        payload.websiteUrl = normalizedSite;
       }
       if (monthlyBudget.trim()) {
         payload.monthlyBudget = monthlyBudget.trim().slice(0, 80);
@@ -129,9 +151,7 @@ export function ContactPage() {
         handleFirestoreError(err, OperationType.CREATE, `contactSubmissions/${submissionId}`);
       }
 
-      // Attempt optional server email notification
-      let emailNotice =
-        'Your enquiry is stored securely in the consultation database. Email notifications are not configured on the server yet—for an immediate reply, you can also reach Surya via WhatsApp.';
+      let emailNotice = `Your SEO consultation enquiry has been saved securely for Surya Kanta Dasgupta (${generalSettings.contactEmail}). For immediate assistance, you can also reach Surya via WhatsApp.`;
 
       try {
         const res = await fetch('/api/contact', {
@@ -143,7 +163,7 @@ export function ContactPage() {
             businessName: businessName.trim(),
             email: email.trim(),
             phone: phone.trim(),
-            websiteUrl: websiteUrl.trim(),
+            websiteUrl: normalizedSite,
             country: country.trim(),
             serviceRequired: serviceRequired.trim(),
             monthlyBudget: monthlyBudget.trim(),
@@ -151,9 +171,13 @@ export function ContactPage() {
           }),
         });
         if (res.ok) {
-          const data = (await res.json()) as { emailSent?: boolean; message?: string };
+          const data = (await res.json()) as {
+            emailSent?: boolean;
+            recipient?: string;
+            message?: string;
+          };
           if (data.emailSent) {
-            emailNotice = 'An email notification has also been dispatched to Surya.';
+            emailNotice = `Your consultation details have been sent securely to ${data.recipient || generalSettings.contactEmail} and saved for review.`;
           } else if (data.message) {
             emailNotice = data.message;
           }
@@ -351,6 +375,9 @@ export function ContactPage() {
                     placeholder="https://www.example.com"
                     className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
+                  {errors.websiteUrl && (
+                    <p className="text-xs text-red-600 mt-1">{errors.websiteUrl}</p>
+                  )}
                 </div>
 
                 <div>
